@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Uma carta para você</title>
 <style>
+html,body{-webkit-text-size-adjust:100%}
 *{box-sizing:border-box;margin:0;padding:0}
 body{
   height:100vh;height:100dvh;overflow:hidden;
@@ -57,6 +58,18 @@ h1{font:700 clamp(20px,5.6vw,28px)/1.3 Cinzel,serif;color:#741b1b;margin-bottom:
 </style>
 </head>
 <body>
+
+<noscript>
+  <style>
+    #abrir,#fechar{display:none}
+    .tela{visibility:visible;opacity:1}
+    .carta{transform:none}
+    .aviso{position:relative;z-index:20;padding:12px 18px;text-align:center;color:#fbe6ae;font-size:17px}
+    body{justify-content:flex-start}
+    .tela{top:76px}
+  </style>
+  <p class="aviso">Para ver a animação, toque em Compartilhar e abra no Safari ou no Chrome.</p>
+</noscript>
 
 <div id="cena"></div>
 
@@ -4532,9 +4545,13 @@ const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const lerCarta = () => corpo.classList.add('lendo');
 
 async function iniciar() {
-  await Promise.all([
-    document.fonts.load('700 40px Cinzel'),
-    document.fonts.load('italic 40px "IM Fell English"'),
+  // Espera as fontes, mas no máximo 3 segundos
+  await Promise.race([
+    Promise.all([
+      document.fonts.load('700 40px Cinzel'),
+      document.fonts.load('italic 40px "IM Fell English"'),
+    ]).catch(() => {}),
+    new Promise(ok => setTimeout(ok, 3000)),
   ]);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -4543,6 +4560,12 @@ async function iniciar() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
   document.getElementById('cena').append(renderer.domElement);
+
+  // Se o celular pausar o 3D (troca de app, pouca memória), recomeça
+  renderer.domElement.addEventListener('webglcontextlost', () => {
+    addEventListener('pageshow', () => location.reload(), { once: true });
+    setTimeout(() => { if (!document.hidden) location.reload(); }, 1500);
+  });
 
   const cena = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -4783,7 +4806,6 @@ async function iniciar() {
   btn.onclick = () => {
     if (alvo === 1) return lerCarta();
     alvo = 1;
-    if (calmo) t = 1;
     btn.textContent = 'Ler a carta';
   };
   document.getElementById('fechar').onclick = () => {
@@ -4795,7 +4817,7 @@ async function iniciar() {
   const relogio = new THREE.Timer();
   renderer.setAnimationLoop(agora => {
     relogio.update(agora);
-    const dt = Math.min(relogio.getDelta(), 0.05), s = calmo ? 0 : relogio.getElapsed();
+    const dt = Math.min(relogio.getDelta(), 0.05), s = relogio.getElapsed() * (calmo ? 0.4 : 1);
     t = THREE.MathUtils.clamp(t + Math.sign(alvo - t) * dt / (alvo ? 3.6 : 1.8), 0, 1);
 
     const abre = trecho(0, 0.38), sobe = trecho(0.34, 0.72), surge = trecho(0.66, 1);
@@ -4820,9 +4842,9 @@ async function iniciar() {
       u.chama.scale.set(1, f, 1);
       u.halo.material.opacity = 0.5 * f;
     });
-    if (!calmo) {
+    {
       for (let i = 0; i < N; i++) {
-        pos[i * 3 + 1] -= vel[i] * dt;
+        pos[i * 3 + 1] -= vel[i] * dt * (calmo ? 0.4 : 1);
         pos[i * 3] += Math.sin(s * 0.6 + i) * dt * 0.15;
         if (pos[i * 3 + 1] < -9) pos[i * 3 + 1] = 9;
       }
